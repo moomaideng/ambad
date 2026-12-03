@@ -3,9 +3,17 @@ import { useIntervalFn, useWebSocket } from "@vueuse/core";
 
 export type SocketRole = "web" | "device";
 
-export function useDeviceSocket(initialRole: SocketRole = "web") {
+export interface DeviceSocketOptions {
+	onMessage?: (data: string) => void;
+}
+
+export function useDeviceSocket(
+	initialRole: SocketRole = "web",
+	options: DeviceSocketOptions = {},
+) {
 	const role = ref<SocketRole>(initialRole);
 	const lastMessage = ref("");
+	const messageCount = ref(0);
 
 	const proto = location.protocol === "https:" ? "wss:" : "ws:";
 	const url = computed(
@@ -25,10 +33,13 @@ export function useDeviceSocket(initialRole: SocketRole = "web") {
 		},
 		onMessage(_, event) {
 			if (event.data !== "pong") {
-				lastMessage.value = String(event.data);
+				const text = String(event.data);
+				lastMessage.value = text;
+				messageCount.value += 1;
+				options.onMessage?.(text);
 			}
 		},
 	});
 
-	return { role, status, lastMessage, connect: open, send };
+	return { role, status, lastMessage, messageCount, connect: open, send };
 }

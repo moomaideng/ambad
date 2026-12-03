@@ -16,17 +16,39 @@ Interactive web client and Cloudflare Durable Object WebSocket relay for `ambad`
 
 ```text
 web-client/
-├── wrangler.jsonc                   # Worker & Durable Object config ("new_sqlite_classes")
+├── wrangler.jsonc                        # Worker & Durable Object config ("new_sqlite_classes")
 ├── server/
-│   └── index.ts                     # Worker entrypoint (/websocket) + WebSocketHibernationServer DO
+│   └── index.ts                          # Worker entrypoint (/websocket) + WebSocketHibernationServer DO
 └── src/
-    ├── assets/main.css              # Base global styles
-    ├── composables/useDeviceSocket.ts # Browser WebSocket client (via VueUse)
-    ├── router/index.ts              # Vue Router routes
-    ├── views/HomeView.vue           # Main page / WebSocket test view
+    ├── assets/main.css                   # Base global styles
+    ├── composables/
+    │   ├── useDeviceSocket.ts            # Browser WebSocket client (via VueUse)
+    │   └── useGameController.ts          # Merges STM32 joystick stream + keyboard fallback
+    ├── protocol/
+    │   └── deviceProtocol.ts             # Parses `J,<jx>,<jy>,<btn>` & formats `S,<id>` SFX commands
+    ├── game/
+    │   ├── types.ts                      # Game & entity types
+    │   ├── sprites.ts                    # Procedural 8-bit NES pixel-art sprite sheet
+    │   ├── level.ts                      # World 1-1 (Overworld) & World 1-2 (Underground)
+    │   ├── audio.ts                      # Dual-output Web Audio + STM32 `S,<id>` SFX dispatcher
+    │   └── engine.ts                     # Fixed-timestep 60 FPS Mario physics & canvas renderer
+    ├── router/index.ts                   # Vue Router routes (`/` game, `/debug` simulator)
+    ├── views/
+    │   ├── MarioGameView.vue             # Main classic Mario game + live controller telemetry
+    │   └── DebugView.vue                 # Raw WebSocket tester + Virtual STM32 joystick simulator
     ├── App.vue
     └── main.ts
 ```
+
+---
+
+## Device ↔ Game Protocol (`src/protocol/deviceProtocol.ts`)
+
+| Direction | Message | Meaning |
+| :--- | :--- | :--- |
+| **Device → Web** | `J,<jx>,<jy>,<btn>[,<btn2>]` | Joystick X/Y (`-100..100`, up jumps) and sprint button(s) (`0\|1`) |
+| **Device → Web** *(optional)* | `L,<val>` | Ambient light (`0..100`) to darken/brighten scene |
+| **Web → Device** | `S,<id>` | Play speaker SFX (`1` Jump, `2` Coin, `3` Stomp, `4` Powerup, `5` Bump, `6` Break, `7` Die, `8` Win) |
 
 ---
 
