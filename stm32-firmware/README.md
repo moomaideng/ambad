@@ -18,7 +18,7 @@ Firmware for the **STM32 Nucleo-F401RE** (`STM32F401RE`) built with **STM32CubeI
 | :--- | :--- | :--- | :--- | :--- |
 | `HeartbeatTask` | Task | `osPriorityLow` | 128 | **Active** — Toggles onboard `LD2` (`PA5`) every 500 ms |
 | `SensorTask` | Task | `osPriorityNormal` | 256 | **Active** — Reads Joystick (`ADC1` DMA + `JOY_SW`) and maps values to `-100..100` |
-| `UartCommsTask` | Task | `osPriorityNormal` | 512 | **Active** — Transmits `J,<jx>,<jy>,<btn>` over `USART2` (`115200` bps) |
+| `UartCommsTask` | Task | `osPriorityNormal` | 512 | **Active** — Transmits `J,<jx>,<jy>,<btn>` over `USART1` (ESP32-S3) and `USART2` (PC) at `115200` bps |
 | `SpeakerTask` | Task | `osPriorityBelowNormal` | 256 | *Planned* — Wait on `AudioQueue` and drive PWM output |
 | `AudioQueue` | Queue | — | 8 × `uint8_t` | *Planned* — Buffers sound commands for `SpeakerTask` |
 
@@ -28,6 +28,7 @@ Firmware for the **STM32 Nucleo-F401RE** (`STM32F401RE`) built with **STM32CubeI
 
 - **`ADC1` + DMA (Circular):** `IN0` (`PA0`) and `IN1` (`PA1`) reading Joystick `VRx` / `VRy` (powered at `3V3`), Scan + Continuous mode, `84 Cycles` sampling time.
 - **`JOY_SW` (`PA4`):** `GPIO_Input` with `Pull-up` (active low when pressed).
+- **`USART1` (`PA9` / `PA10`, Arduino `D8` / `D2`):** `Asynchronous` @ `115200` bps (with global interrupt enabled) for STM32 ↔ ESP32-S3 communication.
 - **`USART2` (`PA2` / `PA3`):** `Asynchronous` @ `115200` bps (ST-Link Virtual COM Port for PC testing).
 
 ---
