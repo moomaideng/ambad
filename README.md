@@ -8,22 +8,22 @@ Final project for **Embedded System Lab (Fall 2026)** — an IoT device built wi
 
 ```mermaid
 flowchart LR
-    HW["Sensors & Actuators<br/>Joystick, Light, Speaker<br/>(+ Gyro planned)"]
+    HW["Sensors & Actuators<br/>Joystick, Push Button,<br/>Passive Buzzer"]
     STM["STM32<br/>Sensors, Processing & Audio"]
     ESP["ESP32-S3<br/>Wi-Fi Bridge"]
-    CLOUD["Cloud / Broker<br/>(e.g. NETPIE / MQTT)"]
-    WEB["Web Client<br/>Cloudflare Pages / Workers"]
+    CLOUD["Cloudflare Workers<br/>Durable Object WebSocket Hub"]
+    WEB["Web Client<br/>Vue 3 Mario Game & Debug UI"]
 
     HW <--> STM
-    STM <-->|"UART / SPI / I2C"| ESP
-    ESP <-->|"Wi-Fi"| CLOUD
-    CLOUD <-->|"WebSocket / HTTP"| WEB
+    STM <-->|"UART (115200 bps)"| ESP
+    ESP <-->|"Wi-Fi (WSS)"| CLOUD
+    CLOUD <-->|"WebSocket"| WEB
 ```
 
 ## How Data Flows
 
-- **Device → Web:** The STM32 reads sensor inputs, handles basic local processing (filtering, scaling, debouncing), and sends the state to the ESP32-S3. The ESP32-S3 forwards it over Wi-Fi to the cloud broker, which pushes live updates to the web client.
-- **Web → Device:** User actions or events on the web client send commands back through the cloud to the ESP32-S3, which relays them to the STM32 to drive outputs such as the speaker/buzzer.
+- **Device → Web:** The STM32 reads the joystick and push button, handles local processing (deadzone, scaling, debouncing), and sends `J,<jx>,<jy>,<btn>,<btn2>` over UART to the ESP32-S3. The ESP32-S3 forwards it over Wi-Fi (`wss://`) to the Cloudflare Durable Object, which relays live updates to the web client.
+- **Web → Device:** Game events or test triggers on the web client send sound commands (`S,<id>`) back through the Cloudflare Durable Object to the ESP32-S3, which relays them over UART to the STM32 to play tones on the passive buzzer via PWM.
 
 ---
 
@@ -31,11 +31,10 @@ flowchart LR
 
 | Part | Interface | Role |
 | :--- | :--- | :--- |
-| **Joystick** | 2× ADC + GPIO (`SW`) | 2-axis analog input and push button |
-| **Light Sensor** | ADC (or I2C) | Ambient light sensing / input trigger |
-| **Speaker / Buzzer** | PWM (+ driver if passive) | Local audio feedback |
-| **Gyro / IMU *(Planned)*** | I2C | Motion and orientation sensing |
-| **STM32 ↔ ESP32-S3** | UART (3.3V + common `GND`) | Bidirectional data and command link |
+| **Joystick** | 2× ADC + GPIO (`SW`) | 2-axis analog input (`jx`, `jy`) and stick button (`btn`) |
+| **Push Button** | GPIO (`Input` + `Pull-up`) | External action button (`btn2`) |
+| **Passive Buzzer** | Timer PWM | Local 8-bit SFX playback (`S,1`–`S,8`) |
+| **STM32 ↔ ESP32-S3** | UART (3.3V + common `GND`) | Bidirectional data and command link (`115200` bps) |
 
 ---
 
@@ -43,6 +42,6 @@ flowchart LR
 
 Details and setup notes for each part are in their respective `README.md`:
 
-- **[`stm32-firmware/`](stm32-firmware/README.md)** — STM32CubeIDE project for sensor acquisition, local processing, and actuator control.
-- **[`esp32-bridge/`](esp32-bridge/README.md)** — ESP32-S3 firmware bridging serial data from the STM32 to Wi-Fi and the cloud.
-- **[`web-client/`](web-client/README.md)** — Client-side web UI and deployment setup (planned on Cloudflare Pages / Workers).
+- **[`stm32-firmware/`](stm32-firmware/README.md)** — STM32CubeIDE project for sensor acquisition, local processing, and passive buzzer PWM audio.
+- **[`esp32-bridge/`](esp32-bridge/README.md)** — ESP32-S3 firmware bridging serial data from the STM32 to Wi-Fi and the Cloudflare WebSocket hub.
+- **[`web-client/`](web-client/README.md)** — Vue 3 Mario game, `/debug` simulator, and Cloudflare Workers Durable Object WebSocket hub.
