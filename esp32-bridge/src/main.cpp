@@ -9,6 +9,10 @@ bool wsConnected = false;
 String line;
 unsigned long lastPingMs = 0;
 
+constexpr int STM32_RX_PIN = 18;           // STM32 (PA9 / D8)
+constexpr int STM32_TX_PIN = 17;           // STM32 (PA10 / D2)
+constexpr unsigned long STM32_BAUD = 115200;
+
 void onWsEvent(WStype_t type, uint8_t* payload, size_t len) {
     if (type == WStype_CONNECTED) {
         wsConnected = true;
@@ -20,13 +24,13 @@ void onWsEvent(WStype_t type, uint8_t* payload, size_t len) {
         String msg(reinterpret_cast<char*>(payload), len);
         if (msg == "pong") return;
         Serial.printf("[WS RX] %s\n", msg.c_str());
-        // Later: forward command to STM32 over Serial1
+        Serial1.println(msg); // to stm32
     }
 }
 
 void setup() {
     Serial.begin(115200);
-    // Later: initialize Serial1 for STM32
+    Serial1.begin(STM32_BAUD, SERIAL_8N1, STM32_RX_PIN, STM32_TX_PIN); // with stm32
 
     WiFi.begin(WIFI_SSID, WIFI_PASS);
     while (WiFi.status() != WL_CONNECTED) delay(300);
@@ -44,14 +48,14 @@ void setup() {
 void loop() {
     ws.loop();
 
-    // Read input from Serial Monitor (will switch to STM32 Serial1 later)
-    while (Serial.available()) {
-        char c = static_cast<char>(Serial.read());
+    // Read input from STM32 over Serial1
+    while (Serial1.available()) {
+        char c = static_cast<char>(Serial1.read());
         if (c == '\n') {
             line.trim();
             if (line.length() > 0 && wsConnected) {
-                ws.sendTXT(line);
-                Serial.printf("[TX] %s\n", line.c_str());
+                ws.sendTXT(line); // send to websocket
+                Serial.printf("[TX] %s\n", line.c_str()); // for debug, send to labtop
             }
             line = "";
         } else if (c != '\r') {
