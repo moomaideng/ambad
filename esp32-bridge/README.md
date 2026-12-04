@@ -15,9 +15,9 @@ Firmware for the **ESP32-S3-N16R8** acting as the wireless WebSocket bridge betw
 ## Responsibilities & Current Status
 
 - **Cloud WebSocket (`wss://` / `ws://`):** Connects to `/websocket?role=device` with automatic reconnect (`3s`) and a `25s` `"ping"` heartbeat (matching the Durable Object's `pong` auto-response).
-- **Serial ↔ WebSocket Relay:**
-  - *Current:* Reads newline-delimited test input from the USB `Serial` Monitor (`115200` bps) and prints incoming messages from the web client.
-  - *Planned:* Relay sensor data and commands bidirectionally with the STM32 over `Serial1` (UART).
+- **Serial ↔ WebSocket Relay (`Serial1`):**
+  - *Active:* Relays newline-delimited messages bidirectionally with the STM32 over `Serial1` (`GPIO 18` RX, `GPIO 17` TX @ `115200` bps): forwards STM32 `J,...` packets to WebSocket and forwards incoming WebSocket commands (e.g. `S,<id>`) to `Serial1`.
+  - USB `Serial` (`115200` bps) is reserved for status and `[TX]` / `[WS RX]` debug logs.
 
 ---
 
@@ -30,4 +30,4 @@ Firmware for the **ESP32-S3-N16R8** acting as the wireless WebSocket bridge betw
      Point `WS_HOST` to either the **Production URL** (`ambad.<subdomain>.workers.dev`) or a **PR Preview URL** (`<branch>-ambad.<subdomain>.workers.dev`). This works from any Wi-Fi without firewall configuration.
    - **Local Dev (`WS_USE_SSL = 0`, `WS_PORT = 5173`):**
      Run `pnpm run dev -- --host` in `web-client/` and set `WS_HOST` to your laptop's LAN IP. Note that **Windows Firewall** or router client-isolation on home/dorm Wi-Fi may block the ESP32 from reaching port `5173` on your laptop — if blocked, switch to a Cloudflare Preview/Production URL instead.
-4. Build and upload with PlatformIO, then open the Serial Monitor (`115200` bps).
+4. Connect to the **`COM` / `UART`** USB-C port (not the native `USB` port), build and upload with PlatformIO, then open the Serial Monitor (`115200` bps).
