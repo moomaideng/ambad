@@ -24,6 +24,7 @@ flowchart LR
 
 - **Device → Web:** The STM32 reads the joystick and push button, handles local processing (deadzone, scaling, debouncing), and sends `J,<jx>,<jy>,<btn>,<btn2>` over UART to the ESP32-S3. The ESP32-S3 forwards it over Wi-Fi (`wss://`) to the Cloudflare Durable Object, which relays live updates to the web client.
 - **Web → Device:** Game events or test triggers on the web client send sound commands (`S,<id>`) back through the Cloudflare Durable Object to the ESP32-S3, which relays them over UART to the STM32 to drive beep patterns on the active buzzer (`TMB12A05`).
+- **Cloud Leaderboard:** Finished runs on the web client are saved to the Durable Object's built-in SQLite database (`GET` / `POST /api/scores`) to display a shared Top 5 leaderboard.
 
 ---
 
