@@ -71,6 +71,10 @@ void Error_Handler(void);
 #define JOY_SW_GPIO_Port GPIOA
 #define LD2_Pin GPIO_PIN_5
 #define LD2_GPIO_Port GPIOA
+#define BUZZER_Pin GPIO_PIN_6
+#define BUZZER_GPIO_Port GPIOA
+#define EXT_BTN_Pin GPIO_PIN_0
+#define EXT_BTN_GPIO_Port GPIOB
 #define BUSART_TX_Pin GPIO_PIN_9
 #define BUSART_TX_GPIO_Port GPIOA
 #define BUSART_RX_Pin GPIO_PIN_10
