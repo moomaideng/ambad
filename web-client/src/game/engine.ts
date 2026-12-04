@@ -34,8 +34,6 @@ const SKID_DECEL = 900;
 const COYOTE_TIME = 0.095;
 const JUMP_BUFFER_TIME = 0.115;
 
-const HIGH_SCORE_KEY = "ambad_mario_highscore";
-
 const SOLID_TILES = new Set<TileKind>(["G", "B", "?", "M", "U", "H", "[", "]", "(", ")"]);
 
 function isSolid(tile: TileKind): boolean {
@@ -77,7 +75,6 @@ export class MarioEngine {
 	private level: LevelDefinition;
 	private status: GameStatus = "title";
 	private score = 0;
-	private highScore = 0;
 	private coins = 0;
 	private lives = 3;
 	private timeLeft = 400;
@@ -119,15 +116,6 @@ export class MarioEngine {
 		this.sprites = createSpriteSheet();
 		this.audio = audio;
 		this.callbacks = callbacks;
-
-		try {
-			const saved = Number(localStorage.getItem(HIGH_SCORE_KEY) ?? "0");
-			if (!Number.isNaN(saved) && saved > 0) {
-				this.highScore = saved;
-			}
-		} catch {
-			// ignore storage errors
-		}
 
 		const firstBuilder = LEVELS[0];
 		if (!firstBuilder) {
@@ -264,14 +252,6 @@ export class MarioEngine {
 
 	private addScore(points: number, popupX?: number, popupY?: number, label?: string): void {
 		this.score += points;
-		if (this.score > this.highScore) {
-			this.highScore = this.score;
-			try {
-				localStorage.setItem(HIGH_SCORE_KEY, String(this.highScore));
-			} catch {
-				// ignore storage errors
-			}
-		}
 		if (popupX !== undefined && popupY !== undefined) {
 			this.floatingTexts.push({
 				x: popupX,
@@ -380,7 +360,6 @@ export class MarioEngine {
 	private emitHud(): void {
 		this.callbacks.onHudUpdate({
 			score: this.score,
-			highScore: this.highScore,
 			coins: this.coins,
 			world: this.level.worldLabel,
 			time: Math.ceil(this.timeLeft),

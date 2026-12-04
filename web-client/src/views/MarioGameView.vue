@@ -48,13 +48,12 @@ async function submitScore(score: number, world: string): Promise<void> {
 			topScores.value = (await res.json()) as ScoreEntry[];
 		}
 	} catch {
-		// Ignore transient network errors; local highScore still updates in engine.
+		// Ignore transient network errors.
 	}
 }
 
 const hud = ref<GameHudSnapshot>({
 	score: 0,
-	highScore: 0,
 	coins: 0,
 	world: "1-1",
 	time: 400,
@@ -71,9 +70,6 @@ const controller = useGameController({
 });
 
 const formattedScore = computed(() => String(hud.value.score).padStart(6, "0"));
-const formattedHighScore = computed(() =>
-	String(hud.value.highScore).padStart(6, "0"),
-);
 const formattedCoins = computed(() => String(hud.value.coins).padStart(2, "0"));
 const formattedTime = computed(() => String(hud.value.time).padStart(3, "0"));
 
@@ -130,12 +126,13 @@ onUnmounted(() => {
 	engine = null;
 });
 
-// Submit once per finished run when transitioning out of active play.
+// Submit once per finished run (game_over comes from "dying", victory comes from "stage_clear").
 watch(
 	() => hud.value.status,
 	(next, prev) => {
 		if (
-			prev === "playing" &&
+			prev !== "game_over" &&
+			prev !== "victory" &&
 			(next === "game_over" || next === "victory")
 		) {
 			void submitScore(hud.value.score, hud.value.world);
@@ -179,7 +176,6 @@ watch(
 					<div v-if="hud.status === 'title'" class="overlay">
 						<div class="dialog">
 							<h1 class="dialog-title">Super Mario</h1>
-							<p class="dialog-sub">Best {{ formattedHighScore }}</p>
 							<button type="button" class="btn btn-primary" @click="handleStart">
 								Start
 							</button>
@@ -190,9 +186,7 @@ watch(
 					<div v-else-if="hud.status === 'game_over'" class="overlay">
 						<div class="dialog">
 							<h2 class="dialog-title">Game Over</h2>
-							<p class="dialog-sub">
-								Score {{ formattedScore }} · Best {{ formattedHighScore }}
-							</p>
+							<p class="dialog-sub">Score {{ formattedScore }}</p>
 							<button type="button" class="btn btn-primary" @click="handleStart">
 								Retry
 							</button>
@@ -202,9 +196,7 @@ watch(
 					<div v-else-if="hud.status === 'victory'" class="overlay">
 						<div class="dialog">
 							<h2 class="dialog-title">Course Clear</h2>
-							<p class="dialog-sub">
-								Score {{ formattedScore }} · Best {{ formattedHighScore }}
-							</p>
+							<p class="dialog-sub">Score {{ formattedScore }}</p>
 							<button type="button" class="btn btn-primary" @click="handleStart">
 								Play Again
 							</button>
@@ -351,6 +343,7 @@ watch(
 							maxlength="20"
 							placeholder="Player"
 							class="name-input"
+							@keydown.enter="($event.target as HTMLInputElement).blur()"
 						/>
 					</label>
 

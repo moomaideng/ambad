@@ -59,6 +59,18 @@ export function useGameController(options: GameControllerOptions = {}) {
 	}
 
 	function onKeyDown(e: KeyboardEvent): void {
+		// Ignore keyboard shortcuts while typing in form inputs (e.g. player name).
+		const target = e.target as HTMLElement | null;
+		if (
+			target &&
+			(target.tagName === "INPUT" ||
+				target.tagName === "TEXTAREA" ||
+				target.tagName === "SELECT" ||
+				target.isContentEditable)
+		) {
+			return;
+		}
+
 		if (
 			["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(
 				e.code,

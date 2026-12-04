@@ -40,7 +40,6 @@ export interface InputSnapshot {
 
 export interface GameHudSnapshot {
 	score: number;
-	highScore: number;
 	coins: number;
 	world: string;
 	time: number;
