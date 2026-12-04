@@ -43,6 +43,11 @@ flowchart LR
 
 Details and setup notes for each part are in their respective `README.md`:
 
-- **[`stm32-firmware/`](stm32-firmware/README.md)** — STM32CubeIDE project for sensor acquisition, local processing, and active buzzer control.
-- **[`esp32-bridge/`](esp32-bridge/README.md)** — ESP32-S3 firmware bridging serial data from the STM32 to Wi-Fi and the Cloudflare WebSocket hub.
-- **[`web-client/`](web-client/README.md)** — Vue 3 Mario game, `/debug` simulator, and Cloudflare Workers Durable Object WebSocket hub.
+- **[`stm32-firmware/`](stm32-firmware/README.md)** — **STM32 Nucleo-F401RE** (`FreeRTOS CMSIS_V2`):
+  - `ADC1` + `DMA` (Circular) continuously samples joystick X/Y, with deadzone/scaling (`-100..100`) and 2-sample (`40 ms`) software debouncing for `JOY_SW` + `EXT_BTN`.
+  - `USART1` (`115200` bps) sends `J,<jx>,<jy>,<btn>,<btn2>` at `25 Hz` (`40 ms`) and receives `S,<id>` via RX interrupt into `AudioQueue` to drive `TMB12A05` beep patterns in `SpeakerTask`.
+- **[`esp32-bridge/`](esp32-bridge/README.md)** — **ESP32-S3-N16R8** (`PlatformIO` / `Arduino`):
+  - Bridges `Serial1` (`GPIO 18` RX / `GPIO 17` TX @ `115200` bps) bidirectionally with the Cloudflare WebSocket (`wss://.../websocket?role=device`), including auto-reconnect and `25s` `ping`/`pong` keep-alive.
+- **[`web-client/`](web-client/README.md)** — **Vue 3 + Cloudflare Workers**:
+  - `60 FPS` HTML5 Canvas Mario game (`/` with World `1-1` & `1-2`, keyboard + joystick input, dual Web Audio & hardware `S,<id>` SFX) and `/debug` WebSocket/joystick simulator.
+  - Cloudflare Durable Object (`WebSocketHibernationServer`) relays `device` ↔ `web` messages with hibernation support and stores the Top 5 leaderboard in built-in SQLite (`GET` / `POST /api/scores`).
