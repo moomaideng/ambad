@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import AppHeader from "../components/AppHeader.vue";
 import { useGameController } from "../composables/useGameController";
 import { RetroAudio } from "../game/audio";
@@ -10,9 +10,50 @@ const canvasRef = ref<HTMLCanvasElement | null>(null);
 let engine: MarioEngine | null = null;
 let audio: RetroAudio | null = null;
 
+interface ScoreEntry {
+	id: number;
+	name: string;
+	score: number;
+	world: string;
+	created_at: string;
+}
+
+const playerName = ref("Player");
+const topScores = ref<ScoreEntry[]>([]);
+
+async function loadTopScores(): Promise<void> {
+	try {
+		const res = await fetch("/api/scores");
+		if (res.ok) {
+			topScores.value = (await res.json()) as ScoreEntry[];
+		}
+	} catch {
+		// Offline/local Vite-only dev without worker should fail silently.
+	}
+}
+
+async function submitScore(score: number, world: string): Promise<void> {
+	if (score <= 0) return;
+	try {
+		const res = await fetch("/api/scores", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				name: playerName.value.trim() || "Player",
+				score,
+				world,
+			}),
+		});
+		if (res.ok) {
+			topScores.value = (await res.json()) as ScoreEntry[];
+		}
+	} catch {
+		// Ignore transient network errors.
+	}
+}
+
 const hud = ref<GameHudSnapshot>({
 	score: 0,
-	highScore: 0,
 	coins: 0,
 	world: "1-1",
 	time: 400,
@@ -29,9 +70,6 @@ const controller = useGameController({
 });
 
 const formattedScore = computed(() => String(hud.value.score).padStart(6, "0"));
-const formattedHighScore = computed(() =>
-	String(hud.value.highScore).padStart(6, "0"),
-);
 const formattedCoins = computed(() => String(hud.value.coins).padStart(2, "0"));
 const formattedTime = computed(() => String(hud.value.time).padStart(3, "0"));
 
@@ -58,6 +96,8 @@ function testSfx(name: "JUMP" | "COIN" | "WIN"): void {
 }
 
 onMounted(() => {
+	void loadTopScores();
+
 	const canvas = canvasRef.value;
 	if (!canvas) return;
 
@@ -85,6 +125,20 @@ onUnmounted(() => {
 	engine?.stop();
 	engine = null;
 });
+
+// Submit once per finished run (game_over comes from "dying", victory comes from "stage_clear").
+watch(
+	() => hud.value.status,
+	(next, prev) => {
+		if (
+			prev !== "game_over" &&
+			prev !== "victory" &&
+			(next === "game_over" || next === "victory")
+		) {
+			void submitScore(hud.value.score, hud.value.world);
+		}
+	},
+);
 </script>
 
 <template>
@@ -122,7 +176,6 @@ onUnmounted(() => {
 					<div v-if="hud.status === 'title'" class="overlay">
 						<div class="dialog">
 							<h1 class="dialog-title">Super Mario</h1>
-							<p class="dialog-sub">Best {{ formattedHighScore }}</p>
 							<button type="button" class="btn btn-primary" @click="handleStart">
 								Start
 							</button>
@@ -133,9 +186,7 @@ onUnmounted(() => {
 					<div v-else-if="hud.status === 'game_over'" class="overlay">
 						<div class="dialog">
 							<h2 class="dialog-title">Game Over</h2>
-							<p class="dialog-sub">
-								Score {{ formattedScore }} · Best {{ formattedHighScore }}
-							</p>
+							<p class="dialog-sub">Score {{ formattedScore }}</p>
 							<button type="button" class="btn btn-primary" @click="handleStart">
 								Retry
 							</button>
@@ -145,9 +196,7 @@ onUnmounted(() => {
 					<div v-else-if="hud.status === 'victory'" class="overlay">
 						<div class="dialog">
 							<h2 class="dialog-title">Course Clear</h2>
-							<p class="dialog-sub">
-								Score {{ formattedScore }} · Best {{ formattedHighScore }}
-							</p>
+							<p class="dialog-sub">Score {{ formattedScore }}</p>
 							<button type="button" class="btn btn-primary" @click="handleStart">
 								Play Again
 							</button>
@@ -278,6 +327,35 @@ onUnmounted(() => {
 					>
 						Restart
 					</button>
+				</section>
+
+				<section class="card">
+					<div class="card-header">
+						<h2>Leaderboard</h2>
+						<span class="meta">Top 5</span>
+					</div>
+
+					<label class="name-row">
+						<span class="muted">Player</span>
+						<input
+							v-model="playerName"
+							type="text"
+							maxlength="20"
+							placeholder="Player"
+							class="name-input"
+							@keydown.enter="($event.target as HTMLInputElement).blur()"
+						/>
+					</label>
+
+					<ol v-if="topScores.length > 0" class="score-list">
+						<li v-for="(entry, idx) in topScores" :key="entry.id" class="score-item">
+							<span class="score-rank">#{{ idx + 1 }}</span>
+							<span class="score-name">{{ entry.name }}</span>
+							<span class="score-world">{{ entry.world }}</span>
+							<code class="score-val">{{ String(entry.score).padStart(6, "0") }}</code>
+						</li>
+					</ol>
+					<p v-else class="muted empty-scores">No cloud scores yet</p>
 				</section>
 			</aside>
 		</main>
@@ -565,5 +643,67 @@ onUnmounted(() => {
 
 .full {
 	width: 100%;
+}
+
+.name-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 12px;
+}
+
+.name-input {
+	flex: 1;
+	min-width: 0;
+	padding: 5px 8px;
+	border-radius: 6px;
+	border: 1px solid var(--border);
+	background: var(--background);
+	color: var(--foreground);
+	font-size: 0.8125rem;
+}
+
+.score-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.score-item {
+	display: grid;
+	grid-template-columns: 24px minmax(0, 1fr) auto auto;
+	align-items: center;
+	gap: 6px;
+	font-size: 0.78rem;
+}
+
+.score-rank {
+	color: var(--muted-foreground);
+	font-family: var(--font-mono);
+}
+
+.score-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--foreground);
+}
+
+.score-world {
+	font-size: 0.7rem;
+	color: var(--muted-foreground);
+}
+
+.score-val {
+	font-family: var(--font-mono);
+	color: var(--foreground);
+}
+
+.empty-scores {
+	margin: 0;
 }
 </style>

@@ -85,12 +85,17 @@ const osMessageQueueAttr_t AudioQueue_attributes = {
 uint32_t adc_buf[2] = {2048, 2048}; // [0]=VRx, [1]=VRy
 
 typedef struct {
-  int16_t jx;   // [-100, 100]
-  int16_t jy;   // [-100, 100]
-  uint8_t btn;  // 0 | 1
-} JoyState_t;
+  int16_t jx;    // [-100, 100]
+  int16_t jy;    // [-100, 100]
+  uint8_t btn;   // 0 | 1 (joystick SW)
+  uint8_t btn2;  // 0 | 1 (EXT_BTN)
+} ControlState_t;
 
-volatile JoyState_t joy_state = {0, 0, 0};
+volatile ControlState_t ctrl_state = {0, 0, 0, 0};
+
+uint8_t rx_byte = 0;
+char rx_line[16];
+uint8_t rx_idx = 0;
 
 /* USER CODE END PV */
 
@@ -120,6 +125,23 @@ static int16_t map_axis(uint32_t raw) {
   if (scaled > 100) scaled = 100;
   if (scaled < -100) scaled = -100;
   return (int16_t)scaled;
+}
+
+static uint8_t debounce_btn(uint8_t raw, uint8_t *prev, uint8_t *stable) {
+  if (raw == *prev) {
+    *stable = raw; // Stable for 2 samples (2 x 20ms = 40ms)
+  }
+  *prev = raw;
+  return *stable;
+}
+
+static void buzzer_beep(uint32_t on_ms, uint32_t off_ms) {
+  HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_SET);
+  osDelay(on_ms);
+  HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_RESET);
+  if (off_ms > 0) {
+    osDelay(off_ms);
+  }
 }
 
 /* USER CODE END 0 */
@@ -424,7 +446,7 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(LD2_GPIO_Port, LD2_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOA, LD2_Pin|BUZZER_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin : B1_Pin */
   GPIO_InitStruct.Pin = B1_Pin;
@@ -438,16 +460,51 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(JOY_SW_GPIO_Port, &GPIO_InitStruct);
 
-  /*Configure GPIO pin : LD2_Pin */
-  GPIO_InitStruct.Pin = LD2_Pin;
+  /*Configure GPIO pins : LD2_Pin BUZZER_Pin */
+  GPIO_InitStruct.Pin = LD2_Pin|BUZZER_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(LD2_GPIO_Port, &GPIO_InitStruct);
+  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : EXT_BTN_Pin */
+  GPIO_InitStruct.Pin = EXT_BTN_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(EXT_BTN_GPIO_Port, &GPIO_InitStruct);
 
 }
 
 /* USER CODE BEGIN 4 */
+
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
+  if (huart->Instance == USART1) {
+    if (rx_byte == '\n') {
+      rx_line[rx_idx] = '\0';
+      if (rx_line[0] == 'S' && rx_line[1] == ',' && rx_idx >= 3) {
+        uint16_t sfx_id = (uint16_t)(rx_line[2] - '0');
+        if (sfx_id >= 1 && sfx_id <= 8) {
+          osMessageQueuePut(AudioQueueHandle, &sfx_id, 0, 0);
+        }
+      }
+      rx_idx = 0;
+    } else if (rx_byte != '\r') {
+      if (rx_idx < sizeof(rx_line) - 1) {
+        rx_line[rx_idx++] = (char)rx_byte;
+      } else {
+        rx_idx = 0;
+      }
+    }
+    HAL_UART_Receive_IT(&huart1, &rx_byte, 1);
+  }
+}
+
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart) {
+  if (huart->Instance == USART1) {
+    rx_idx = 0;
+    HAL_UART_Receive_IT(&huart1, &rx_byte, 1);
+  }
+}
 
 /* USER CODE END 4 */
 
@@ -480,12 +537,18 @@ void StartHeartbeatTask(void *argument)
 void StartSensorTask(void *argument)
 {
   /* USER CODE BEGIN StartSensorTask */
+  uint8_t prev_btn = 0, stable_btn = 0;
+  uint8_t prev_btn2 = 0, stable_btn2 = 0;
   HAL_ADC_Start_DMA(&hadc1, adc_buf, 2);
   /* Infinite loop */
   for(;;) {
-    joy_state.jx  = map_axis(adc_buf[0]);
-    joy_state.jy  = -map_axis(adc_buf[1]);
-    joy_state.btn = (HAL_GPIO_ReadPin(JOY_SW_GPIO_Port, JOY_SW_Pin) == GPIO_PIN_RESET) ? 1 : 0;
+    uint8_t raw_btn  = (HAL_GPIO_ReadPin(JOY_SW_GPIO_Port, JOY_SW_Pin) == GPIO_PIN_RESET) ? 1 : 0;
+    uint8_t raw_btn2 = (HAL_GPIO_ReadPin(EXT_BTN_GPIO_Port, EXT_BTN_Pin) == GPIO_PIN_RESET) ? 1 : 0;
+
+    ctrl_state.jx   = map_axis(adc_buf[0]);
+    ctrl_state.jy   = -map_axis(adc_buf[1]);
+    ctrl_state.btn  = debounce_btn(raw_btn, &prev_btn, &stable_btn);
+    ctrl_state.btn2 = debounce_btn(raw_btn2, &prev_btn2, &stable_btn2);
     osDelay(20);
   }
   /* USER CODE END StartSensorTask */
@@ -502,12 +565,13 @@ void StartUartCommsTask(void *argument)
 {
   /* USER CODE BEGIN StartUartCommsTask */
   char tx_buf[48];
+  HAL_UART_Receive_IT(&huart1, &rx_byte, 1);
 
   /* Infinite loop */
   for(;;) {
-    int len = snprintf(tx_buf, sizeof(tx_buf), "J,%d,%d,%d\r\n", joy_state.jx,
-        joy_state.jy, joy_state.btn);
-    HAL_UART_Transmit(&huart2, (uint8_t *)tx_buf, (uint16_t)len, 20); // for debug, to labtop serial
+    int len = snprintf(tx_buf, sizeof(tx_buf), "J,%d,%d,%d,%d\r\n",
+        ctrl_state.jx, ctrl_state.jy, ctrl_state.btn, ctrl_state.btn2);
+    HAL_UART_Transmit(&huart2, (uint8_t *)tx_buf, (uint16_t)len, 20); // for debug, to laptop serial
     HAL_UART_Transmit(&huart1, (uint8_t *)tx_buf, (uint16_t)len, 20); // to esp32 bridge
     osDelay(40);
   }
@@ -524,10 +588,23 @@ void StartUartCommsTask(void *argument)
 void StartSpeakerTask(void *argument)
 {
   /* USER CODE BEGIN StartSpeakerTask */
+  uint16_t sfx_id = 0;
+
   /* Infinite loop */
-  for(;;)
-  {
-    osDelay(1);
+  for(;;) {
+    if (osMessageQueueGet(AudioQueueHandle, &sfx_id, NULL, osWaitForever) == osOK) {
+      switch (sfx_id) {
+        case 1: buzzer_beep(45, 0); break;                                             // JUMP
+        case 2: buzzer_beep(35, 35); buzzer_beep(35, 0); break;                        // COIN
+        case 3: buzzer_beep(60, 0); break;                                             // STOMP
+        case 4: buzzer_beep(40, 30); buzzer_beep(40, 30); buzzer_beep(70, 0); break;   // POWERUP
+        case 5: buzzer_beep(30, 0); break;                                             // BUMP
+        case 6: buzzer_beep(50, 20); buzzer_beep(50, 0); break;                        // BREAK
+        case 7: buzzer_beep(350, 0); break;                                            // DIE
+        case 8: buzzer_beep(80, 50); buzzer_beep(80, 50); buzzer_beep(180, 0); break;  // WIN
+        default: break;
+      }
+    }
   }
   /* USER CODE END StartSpeakerTask */
 }

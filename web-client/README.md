@@ -18,7 +18,7 @@ Interactive web client and Cloudflare Durable Object WebSocket relay for `ambad`
 web-client/
 ├── wrangler.jsonc                        # Worker & Durable Object config ("new_sqlite_classes")
 ├── server/
-│   └── index.ts                          # Worker entrypoint (/websocket) + WebSocketHibernationServer DO
+│   └── index.ts                          # Worker entrypoint (/websocket, /api/scores) + WebSocketHibernationServer DO
 └── src/
     ├── assets/main.css                   # Base global styles
     ├── composables/
@@ -68,7 +68,7 @@ flowchart LR
   - Uses `this.ctx.acceptWebSocket()` so the Durable Object sleeps after ~10s of inactivity (`0` compute usage) while keeping connections open at the edge.
   - Connection metadata (`id`, `role`) is saved with `serializeAttachment()` and restored in `constructor()` when waking up.
   - Sending `"ping"` returns `"pong"` via `setWebSocketAutoResponse` without waking the Durable Object.
-- **Persistence Ready:** Declared with `new_sqlite_classes` in `wrangler.jsonc`, so `this.ctx.storage.sql` is ready to store scores, logs, or settings later without adding an external database.
+- **Cloud Leaderboard (`/api/scores`):** Uses Durable Object SQLite (`this.ctx.storage.sql` via `new_sqlite_classes` in `wrangler.jsonc`) to store game scores and serve the Top 5 leaderboard (`GET` / `POST /api/scores`) without an external database.
 
 ---
 
