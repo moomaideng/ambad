@@ -1,7 +1,7 @@
 #pagebreak()
 = Roles and Responsibilities
 
-Each team member documents their assigned subsystem, implementation details, and issues resolved.
+Each team member documents their assigned subsystem and implementation details.
 
 #include "members/pasin.typ"
 #pagebreak()

@@ -1,0 +1,41 @@
+@startuml architecture
+skinparam dpi 300
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 11
+skinparam ArrowColor #111111
+skinparam ArrowThickness 1.2
+skinparam ArrowFontSize 10
+skinparam ArrowFontColor #111111
+skinparam nodesep 42
+skinparam ranksep 52
+
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #111111
+  BorderThickness 1.3
+  FontColor #111111
+}
+
+rectangle "Hardware\n--\n2-Axis Joystick: PA0, PA1, PA4\nKey Switch: PB0 EXT_BTN\nActive Buzzer TMB12A05: PA6" as HW
+rectangle "STM32 Nucleo-F401RE\n--\nFreeRTOS CMSIS_V2\nADC1 DMA + Debounce\nSensorTask, UartCommsTask\nAudioQueue, SpeakerTask" as STM
+rectangle "ESP32-S3-N16R8\n--\nArduino / PlatformIO\nSerial1: GPIO 18 RX, GPIO 17 TX\nWebSocketsClient Bridge\n3 s Reconnect, 25 s Ping" as ESP
+
+rectangle "Vue 3 Web Client\n--\n60 FPS Canvas Mario\nWorld 1-1 & 1-2\nRetroAudio SFX\n/debug Simulator" as WEB
+rectangle "Cloudflare Workers\n--\nWebSocketHibernationServer\nDurable Object Hub\nDevice <-> Web Relay\nSQLite /api/scores" as CLOUD
+
+HW -right-> STM : ADC1 DMA, GPIO
+STM -left-> HW : Buzzer GPIO
+
+STM -right-> ESP : USART1 115200 bps\nJ,<jx>,<jy>,<btn>,<btn2> @ 25 Hz
+ESP -left-> STM : S,<id> Command
+
+ESP -down-> CLOUD : Wi-Fi wss://\nrole=device
+CLOUD -up-> ESP : wss:// Relay\nS,<id>
+
+CLOUD -left-> WEB : wss:// role=web\nGET/POST /api/scores
+WEB -right-> CLOUD : S,<id>, Score POST
+
+@enduml
