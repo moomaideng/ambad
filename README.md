@@ -51,3 +51,5 @@ Details and setup notes for each part are in their respective `README.md`:
 - **[`web-client/`](web-client/README.md)** — **Vue 3 + Cloudflare Workers**:
   - `60 FPS` HTML5 Canvas Mario game (`/` with World `1-1` & `1-2`, keyboard + joystick input, dual Web Audio & hardware `S,<id>` SFX) and `/debug` WebSocket/joystick simulator.
   - Cloudflare Durable Object (`WebSocketHibernationServer`) relays `device` ↔ `web` messages with hibernation support and stores the Top 5 leaderboard in built-in SQLite (`GET` / `POST /api/scores`).
+- **[`docs/`](docs/README.md)** — **Typst Final Report:**
+  - Modular `.typ` source files (`docs/main.typ`, `docs/sections/`, and per-member files under `docs/sections/members/`) compiled to `docs/build/ambad-report.pdf`.

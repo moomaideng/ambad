@@ -25,3 +25,6 @@
 # OS
 .DS_Store
 Thumbs.db
+
+# Docs (Typst)
+docs/build/
